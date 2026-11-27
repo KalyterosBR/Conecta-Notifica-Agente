@@ -1,5 +1,39 @@
 # AGENTS.md — Conecta Notifica
 
+## Estado — 25/11/2026
+
+### Análise e cruzamento de alunos/fotos (`C:\Users\Conecta\Desktop\Amparo`)
+
+- Cruzamento completo do novo `SIGA.pdf` (50 páginas: **41 turmas regulares** = **860 alunos únicos**, ignorando 9 páginas de eletivas do Novo Ensino Médio que somavam 174 repetições no rodapé `1.034`) com `2025/` (1.168 arquivos; 1.143 nomes únicos) e todas as pastas/planilhas da rodada anterior (`FOTOS PARA O BANCO`, `SEM TURMA`, `FACIAL RECUSOU`, `NOME NAO BATE`, `LISTA DE ALUNOS.xlsx`, `ALUNOS QUE ESTVAM FALTANDO.xlsx`).
+- Saída gerada sem alterar nenhum arquivo original em `C:\Users\Conecta\Desktop\Amparo\ANALISE GERAL 2026\`, com fotos reduzidas via `libgdk_pixbuf` para máx. `600 px` e **≤ 150 KB** (JPEG válido `FF D8 FF`) e CSVs `;` UTF-8 com BOM:
+  - `01 - NOVOS PARA O BANCO/` (**671** alunos, subpastas por turma)
+  - `02 - ERAM SEM TURMA (AGORA COM TURMA)/` (**64** alunos, subpastas por turma)
+  - `03 - JA NO BANCO (SEPARADOS)/` (**114** alunos + fotos por turma 2026, separados para não duplicar)
+  - `04 - CONFERIR NOME APROXIMADO/` (**5** casos com similaridade 95%–98%, separados para conferência)
+  - `05 - ALUNOS SEM FOTO/` (**6** alunos sem foto)
+  - `06 - FOTOS 2025 SEM ALUNO NO PDF/` (**294** arquivos de sobra de `2025/` + CSV)
+  - Consolidados: `TODOS-ALUNOS-SIGA-2026.csv` e `RELATORIO-ANALISE-GERAL.txt`.
+
+### TopPortaria / 5 catracas + 5 faciais (`DESKTOP-VFHA1B5\TOPPORTARIA`)
+
+- Servidor SQL na rede local: `192.168.50.75`, instância `TOPPORTARIA`, porta TCP descoberta via Browser `61193` (sem registrar senha aqui).
+- Resolvido o 5º facial ausente no TopPortaria: removido registro órfão `idLeitorFacial = 2` (`AYUF25078788`, sem vínculo em `dbo.Inners` e com 0 registros em `dbo.FacesEquipamento`). Licença de 5 equipamentos revalidada; os 5 faciais independentes (`CodigoTipo = 4`) foram removidos pela UI e substituídos pelas **5 catracas (`CodigoTipo = 1`, `Numero` 1..5)** com os 5 faciais pareados 1-para-1 (`idLeitorFacial` 9..13):
+  - Inner 1 → `.170` (`Catraca nova 01`) ↔ `AYUF25079055` (`idLeitorFacial=9`)
+  - Inner 2 → `.171` (`Catraca nova 02`) ↔ `AYUF25079800` (`idLeitorFacial=10`)
+  - Inner 3 → `.172` (`Catraca grande 01`) ↔ `AYUF25079811` (`idLeitorFacial=11`)
+  - Inner 4 → `.173` (`Catraca kids 01`) ↔ `AYUF25078693` (`idLeitorFacial=12`)
+  - Inner 5 → `.174` (`Catraca kids 02`) ↔ `AYUF25078788` (`idLeitorFacial=13`)
+- Diagnóstico da `Catraca kids 01` (`.173`): ping comparativo nas 5 catracas mostrou 0% de perda em `.170`, `.171`, `.172` e `.174`, mas **20%–35% de perda** só na `.173` (sem conflito de IP — MAC único Topdata `00-18-e2-05-2d-46`). Mesmo trocando porta, cabo e switch 10/100, o sintoma apontou para causa física no equipamento/ponto da `.173`.
+
+### Envio dos novos alunos ao `TopPortaria` e sincronização facial
+
+- Criados os **5 perfis de acesso faltantes** em `dbo.PerfilAcesso` (`2ª SÉRIE A`, `2º ANO C`, `4º ANO B`, `7º ANO C`, `9º ANO A`), completando as **41 turmas** (`PermissaoAcesso = 1`).
+- Atualizada a turma do aluno já existente de matrícula `20260515` (`1º PERÍODO B` → `1º PERÍODO C`, `CodigoPerfilAcesso = 52`).
+- Inseridos os **735 alunos 100% confirmados** (`671` de `01` + `64` de `02`) em `dbo.Pessoas` com foto JPEG ≤ 150 KB, `Cartao = IdentificadorFacial = matrícula`, `CodigoEmpresa = 1`, `ControlaValidade = 0`, `Atualizado = 1`. **0 erros, 0 pulados.**
+- Total atual em `dbo.Pessoas`: **853 pessoas** (`118` anteriores + `735` novos), **853/853 com foto**, **0 sem perfil**, **41 turmas distintas**. Ficaram de fora propositalmente os **5** nomes aproximados (`04`) e os **6** sem foto (`05`).
+- Envio facial inicial na `Catraca nova 01` (`idLeitorFacial = 9`, `AYUF25079055`): **848 registros** em `dbo.FacesEquipamento` (**6 recusados** dentre os 853: 3 casos de gêmeos — matrículas `20260548`, `202400309`, `02291` — e 3 cadastros antigos da Creche I — `20260474`, `20260473`, `20260539`). Os outros 4 leitores (`10..13`) ainda estavam com `0` em `dbo.FacesEquipamento` ao encerrar o dia.
+- **Próximos passos:** enviar faces para os outros 4 leitores (`10..13`), tratar os 6 recusados (gêmeos + 3 fotos da Creche I) e os 5 nomes aproximados (`04`), validar gravação de passagem em `dbo.Marcacao`, conceder `SELECT` em `dbo.PerfilAcesso` para `notifica_ro` e testar/instalar a build `turma-foto` do agente se solicitado.
+
 ## Estado — 12/11/2026
 
 - Este repositório ficou só com o agente. O `main` público é https://github.com/KalyterosBR/Conecta-Notifica-Agente. A limpeza está no commit `7e1431b`; foto e turma estão no `266bb1b`. O histórico antigo não foi reescrito: a árvore atual não tem `apps/api`, `apps/web`, `deploy` nem `files`.
